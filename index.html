@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mi Juego de Letras y Números</title>
+    <style>
+        :root {
+            --bg-color: #f0f4f8;
+            --display-bg: #ffffff;
+            --number-btn: #4cc9f0;
+            --vowel-btn: #ff006e;
+            --text-color: #2b2d42;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            touch-action: manipulation; /* Evita el zoom accidental en móviles */
+        }
+
+        /* Pantalla donde aparecen los caracteres */
+        #display {
+            width: 90%;
+            max-width: 500px;
+            height: 120px;
+            background-color: var(--display-bg);
+            border: 5px solid #3a0ca3;
+            border-radius: 20px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 4rem;
+            font-weight: bold;
+            color: var(--text-color);
+            overflow: hidden;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 15px;
+            padding: 20px;
+            background: white;
+            border-radius: 30px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+        }
+
+        button {
+            width: 70px;
+            height: 70px;
+            font-size: 2rem;
+            font-weight: bold;
+            border: none;
+            border-radius: 15px;
+            cursor: pointer;
+            transition: transform 0.1s, filter 0.2s;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        button:active {
+            transform: scale(0.9);
+        }
+
+        /* Colores diferenciados */
+        .numpad { background-color: var(--number-btn); }
+        .vowelpad { background-color: var(--vowel-btn); }
+        
+        .clear-btn {
+            grid-column: span 5;
+            background-color: #3a0ca3;
+            width: 100%;
+            margin-top: 10px;
+            height: 50px;
+            font-size: 1.2rem;
+        }
+
+        @media (max-width: 450px) {
+            button { width: 60px; height: 60px; font-size: 1.5rem; }
+            .container { gap: 10px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- El "Tablero" de visualización -->
+    <div id="display">¡Toca!</div>
+
+    <div class="container">
+        <!-- Números -->
+        <button class="numpad" onclick="mostrar('1')">1</button>
+        <button class="numpad" onclick="mostrar('2')">2</button>
+        <button class="numpad" onclick="mostrar('3')">3</button>
+        <button class="numpad" onclick="mostrar('4')">4</button>
+        <button class="numpad" onclick="mostrar('5')">5</button>
+        <button class="numpad" onclick="mostrar('6')">6</button>
+        <button class="numpad" onclick="mostrar('7')">7</button>
+        <button class="numpad" onclick="mostrar('8')">8</button>
+        <button class="numpad" onclick="mostrar('9')">9</button>
+        <button class="numpad" onclick="mostrar('0')">0</button>
+
+        <!-- Vocales -->
+        <button class="vowelpad" onclick="mostrar('A')">A</button>
+        <button class="vowelpad" onclick="mostrar('E')">E</button>
+        <button class="vowelpad" onclick="mostrar('I')">I</button>
+        <button class="vowelpad" onclick="mostrar('O')">O</button>
+        <button class="vowelpad" onclick="mostrar('U')">U</button>
+
+        <!-- Botón de borrar -->
+        <button class="clear-btn" onclick="borrar()">BORRAR TODO</button>
+    </div>
+
+    <script>
+        const pantalla = document.getElementById('display');
+        let textoActual = "";
+
+        function mostrar(valor) {
+            // Si es la primera vez, limpiamos el mensaje de bienvenida
+            if (pantalla.innerText === "¡Toca!") {
+                textoActual = "";
+            }
+            
+            // Limitamos a 8 caracteres para que no se salga de la pantalla
+            if (textoActual.length < 8) {
+                textoActual += valor;
+                pantalla.innerText = textoActual;
+            }
+
+            // Efecto de sonido visual: cambiar color de fondo brevemente
+            document.body.style.backgroundColor = '#e0e0e0';
+            setTimeout(() => {
+                document.body.style.backgroundColor = '#f0f4f8';
+            }, 100);
+        }
+
+        function borrar() {
+            textoActual = "";
+            pantalla.innerText = "¡Toca!";
+        }
+    </script>
+</body>
+</html>
