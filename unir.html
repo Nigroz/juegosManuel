@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Juego Educativo Infantil - Aprende Jugando</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka+One&family=Quicksand:wght@600;700&display=swap');
+
+        * {
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            touch-action: none;
+        }
+
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+            overflow: hidden;
+        }
+
+        .font-fredoka {
+            font-family: 'Fredoka One', cursive;
+        }
+
+        /* Animaciones para Modo 2 */
+        @keyframes wobble {
+            0% { transform: scale(1) rotate(0deg); }
+            15% { transform: scale(1.05) rotate(-10deg); }
+            30% { transform: scale(1.05) rotate(10deg); }
+            45% { transform: scale(1.05) rotate(-8deg); }
+            60% { transform: scale(1.05) rotate(8deg); }
+            75% { transform: scale(1.05) rotate(-4deg); }
+            100% { transform: scale(1) rotate(0deg); }
+        }
+
+        .anim-wobble {
+            animation: wobble 0.5s ease-in-out;
+        }
+
+        @keyframes bounce-happy {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.25) rotate(5deg); }
+        }
+
+        .anim-bounce {
+            animation: bounce-happy 0.5s ease-in-out;
+        }
+
+        /* Sombra flotante para botones */
+        .btn-kid {
+            box-shadow: 0 8px 0 rgba(0,0,0,0.15);
+            transition: all 0.1s ease;
+        }
+        .btn-kid:active {
+            transform: translateY(4px);
+            box-shadow: 0 4px 0 rgba(0,0,0,0.15);
+        }
+
+        /* Confeti Canvas overlay */
+        #confettiCanvas {
+            pointer-events: none;
+            position: absolute;
+            inset: 0;
+            z-index: 50;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col justify-between items-center p-4 relative">
+
+    <!-- Canvas de Confeti/Efectos -->
+    <canvas id="confettiCanvas"></canvas>
+
+    <!-- Botón Volver (Siempre visible cuando está jugando) -->
+    <button id="backBtn" onclick="showMenu()" class="hidden absolute top-4 left-4 z-40 bg-yellow-400 hover:bg-yellow-300 text-yellow-900 border-4 border-yellow-500 font-fredoka text-xl md:text-2xl px-5 py-3 rounded-2xl btn-kid flex items-center gap-2">
+        🏠 MENÚ
+    </button>
+
+    <!-- PANTALLA PRINCIPAL / SELECCIÓN DE MODO -->
+    <div id="mainMenu" class="w-full h-full flex flex-col items-center justify-center gap-8 z-30">
+        <div class="text-center">
+            <h1 class="text-5xl md:text-7xl font-fredoka text-pink-600 drop-shadow-md tracking-wider mb-2">¡A JUGAR!</h1>
+            <p class="text-xl md:text-2xl text-purple-700 font-bold">Selecciona un juego divertido</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-3xl w-full px-6">
+            <!-- Botón Modo 1 -->
+            <button onclick="startMode1()" class="bg-emerald-400 border-8 border-emerald-500 hover:bg-emerald-300 text-white p-8 rounded-3xl btn-kid flex flex-col items-center gap-4 text-center cursor-pointer">
+                <div class="w-24 h-24 bg-white rounded-2xl flex items-center justify-center text-5xl shadow-inner">
+                    ✏️
+                </div>
+                <span class="font-fredoka text-3xl md:text-4xl text-emerald-900 drop-shadow">UNIR CAMINOS</span>
+            </button>
+
+            <!-- Botón Modo 2 -->
+            <button onclick="startMode2()" class="bg-sky-400 border-8 border-sky-500 hover:bg-sky-300 text-white p-8 rounded-3xl btn-kid flex flex-col items-center gap-4 text-center cursor-pointer">
+                <div class="w-24 h-24 bg-white rounded-2xl flex items-center justify-center text-5xl shadow-inner">
+                    🔢
+                </div>
+                <span class="font-fredoka text-3xl md:text-4xl text-sky-900 drop-shadow">BUSCA EL NÚMERO</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- MODO 1: UNIR CAMINOS -->
+    <div id="mode1Screen" class="hidden w-full h-full flex flex-col items-center justify-center relative">
+        <div class="absolute top-4 right-4 bg-white/80 backdrop-blur border-4 border-purple-400 px-6 py-2 rounded-2xl font-fredoka text-2xl text-purple-800 z-30">
+            Nivel: <span id="mode1LevelNum">1</span>/5
+        </div>
+
+        <!-- Área Principal Modo 1 -->
+        <div id="mode1Container" class="w-full max-w-5xl h-[80vh] relative bg-white/60 backdrop-blur-md border-8 border-white rounded-3xl shadow-xl overflow-hidden">
+            <!-- Personaje Principal (Izquierda) -->
+            <div id="m1MainChar" class="absolute w-24 h-24 md:w-32 md:h-32 -translate-x-1/2 -translate-y-1/2 pointer-events-none z-20 flex items-center justify-center bg-white/80 rounded-full border-4 border-amber-400 shadow-md p-2"></div>
+
+            <!-- Objetivos (Derecha) -->
+            <div id="m1TargetsContainer" class="absolute inset-0 pointer-events-none z-20"></div>
+
+            <!-- Canvas de Dibujo -->
+            <canvas id="tracingCanvas" class="w-full h-full block cursor-pointer z-10 relative"></canvas>
+        </div>
+    </div>
+
+    <!-- MODO 2: IDENTIFICACIÓN DE NÚMEROS -->
+    <div id="mode2Screen" class="hidden w-full h-full flex flex-col items-center justify-center relative">
+        <div class="text-center mb-2">
+            <p class="font-fredoka text-2xl md:text-3xl text-purple-800">¡Encuentra los números iguales!</p>
+        </div>
+
+        <!-- Área de Juego de Números -->
+        <div id="numbersContainer" class="w-full max-w-5xl h-[75vh] relative bg-white/50 backdrop-blur-md border-8 border-white rounded-3xl shadow-xl overflow-hidden flex items-center justify-center">
+            <!-- El número central y los números flotantes se generarán dinámicamente con JS -->
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================================
+           SISTEMA DE AUDIO SINTETIZADO (Web Audio API)
+           ========================================================================= */
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx = null;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new AudioContext();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        // Sonido de Acierto Alegre
+        function playSuccessSound() {
+            initAudio();
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(523.25, now); // C5
+            osc.frequency.exponentialRampToValueAtTime(659.25, now + 0.1); // E5
+            osc.frequency.exponentialRampToValueAtTime(783.99, now + 0.2); // G5
+
+            gain.gain.setValueAtTime(0.3, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            osc.start(now);
+            osc.stop(now + 0.35);
+        }
+
+        // Sonido Suave para Intento / Error
+        function playSoftFailSound() {
+            initAudio();
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(220, now); // A3
+            osc.frequency.exponentialRampToValueAtTime(180, now + 0.2);
+
+            gain.gain.setValueAtTime(0.2, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            osc.start(now);
+            osc.stop(now + 0.25);
+        }
+
+        // Acorde de Victoria / Fanfarria
+        function playFanfare() {
+            initAudio();
+            const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+            notes.forEach((freq, index) => {
+                const now = audioCtx.currentTime + index * 0.1;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(freq, now);
+
+                gain.gain.setValueAtTime(0.25, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.4);
+            });
+        }
+
+        /* =========================================================================
+           EFECTOS DE CONFETI / ESTRELLITAS
+           ========================================================================= */
+        const confettiCanvas = document.getElementById('confettiCanvas');
+        const confettiCtx = confettiCanvas.getContext('2d');
+        let particles = [];
+
+        function resizeConfetti() {
+            confettiCanvas.width = window.innerWidth;
+            confettiCanvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeConfetti);
+        resizeConfetti();
+
+        function launchConfetti() {
+            playFanfare();
+            particles = [];
+            const colors = ['#ff4b72', '#2cd5c4', '#ffc107', '#9c27b0', '#4caf50'];
+            for (let i = 0; i < 80; i++) {
+                particles.push({
+                    x: window.innerWidth / 2,
+                    y: window.innerHeight / 2,
+                    vx: (Math.random() - 0.5) * 18,
+                    vy: (Math.random() - 0.5) * 18 - 4,
+                    size: Math.random() * 12 + 8,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    rotation: Math.random() * Math.PI * 2,
+                    vRot: (Math.random() - 0.5) * 0.2,
+                    life: 1
+                });
+            }
+        }
+
+        function updateConfetti() {
+            confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+            particles.forEach((p, index) => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.2; // Gravedad
+                p.rotation += p.vRot;
+                p.life -= 0.015;
+
+                if (p.life <= 0) {
+                    particles.splice(index, 1);
+                    return;
+                }
+
+                confettiCtx.save();
+                confettiCtx.translate(p.x, p.y);
+                confettiCtx.rotate(p.rotation);
+                confettiCtx.fillStyle = p.color;
+                confettiCtx.globalAlpha = p.life;
+                confettiCtx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
+                confettiCtx.restore();
+            });
+            requestAnimationFrame(updateConfetti);
+        }
+        updateConfetti();
+
+        /* =========================================================================
+           NAVEGACIÓN ENTRE MENÚS
+           ========================================================================= */
+        function showMenu() {
+            document.getElementById('mainMenu').classList.remove('hidden');
+            document.getElementById('mode1Screen').classList.add('hidden');
+            document.getElementById('mode2Screen').classList.add('hidden');
+            document.getElementById('backBtn').classList.add('hidden');
+        }
+
+        function startMode1() {
+            initAudio();
+            document.getElementById('mainMenu').classList.add('hidden');
+            document.getElementById('mode1Screen').classList.remove('hidden');
+            document.getElementById('backBtn').classList.remove('hidden');
+            initMode1();
+        }
+
+        function startMode2() {
+            initAudio();
+            document.getElementById('mainMenu').classList.add('hidden');
+            document.getElementById('mode2Screen').classList.remove('hidden');
+            document.getElementById('backBtn').classList.remove('hidden');
+            initMode2();
+        }
+
+        /* =========================================================================
+           ILUSTRACIONES EN SVG (PERSONAJES Y OBJETOS)
+           ========================================================================= */
+        const SVG_ASSETS = {
+            squirrel: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M30 70 Q 20 50 40 40 Q 30 20 50 20 Q 70 20 60 40 Q 80 50 70 70 Z" fill="#d97706"/><circle cx="45" cy="32" r="4" fill="#000"/><circle cx="58" cy="32" r="4" fill="#000"/><ellipse cx="51.5" cy="38" rx="5" ry="3" fill="#78350f"/><path d="M70 60 Q 95 40 85 80 Q 60 90 50 75" fill="#b45309"/></svg>`,
+            nut: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M50 20 Q 80 20 80 50 Q 80 80 50 85 Q 20 80 20 50 Q 20 20 50 20 Z" fill="#b45309"/><path d="M50 20 Q 80 20 80 35 L 20 35 Q 20 20 50 20 Z" fill="#78350f"/></svg>`,
+            acorn: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M50 15 Q 52 5 50 5 Q 48 5 50 15 Z" stroke="#78350f" stroke-width="4"/><ellipse cx="50" cy="30" rx="30" ry="15" fill="#78350f"/><path d="M25 30 Q 50 90 75 30 Z" fill="#d97706"/></svg>`,
+            hazelnut: `<svg viewBox="0 0 100 100" class="w-full h-full"><circle cx="50" cy="55" r="30" fill="#92400e"/><path d="M20 40 Q 50 10 80 40 Z" fill="#15803d"/></svg>`,
+
+            train: `<svg viewBox="0 0 100 100" class="w-full h-full"><rect x="15" y="40" width="60" height="35" rx="5" fill="#ef4444"/><rect x="55" y="25" width="25" height="50" rx="5" fill="#3b82f6"/><rect x="20" y="20" width="10" height="20" fill="#1f2937"/><circle cx="30" cy="80" r="10" fill="#1f2937"/><circle cx="65" cy="80" r="10" fill="#1f2937"/><circle cx="30" cy="80" r="4" fill="#9ca3af"/><circle cx="65" cy="80" r="4" fill="#9ca3af"/></svg>`,
+            station: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M10 50 L 50 20 L 90 50 Z" fill="#dc2626"/><rect x="20" y="50" width="60" height="35" fill="#fde047"/><rect x="42" y="60" width="16" height="25" fill="#78350f"/></svg>`,
+            wagon: `<svg viewBox="0 0 100 100" class="w-full h-full"><rect x="15" y="35" width="70" height="40" rx="5" fill="#10b981"/><circle cx="30" cy="80" r="9" fill="#1f2937"/><circle cx="70" cy="80" r="9" fill="#1f2937"/></svg>`,
+            semaphore: `<svg viewBox="0 0 100 100" class="w-full h-full"><rect x="42" y="10" width="16" height="80" rx="4" fill="#374151"/><circle cx="50" cy="25" r="6" fill="#ef4444"/><circle cx="50" cy="50" r="6" fill="#eab308"/><circle cx="50" cy="75" r="6" fill="#22c55e"/></svg>`,
+
+            dog: `<svg viewBox="0 0 100 100" class="w-full h-full"><ellipse cx="50" cy="55" rx="28" ry="22" fill="#eab308"/><circle cx="50" cy="35" r="18" fill="#eab308"/><path d="M28 25 Q 20 40 32 45 Z" fill="#ca8a04"/><path d="M72 25 Q 80 40 68 45 Z" fill="#ca8a04"/><circle cx="43" cy="32" r="3" fill="#000"/><circle cx="57" cy="32" r="3" fill="#000"/><ellipse cx="50" cy="38" rx="4" ry="3" fill="#000"/></svg>`,
+            bone: `<svg viewBox="0 0 100 100" class="w-full h-full"><rect x="30" y="42" width="40" height="16" rx="8" fill="#f3f4f6"/><circle cx="28" cy="40" r="10" fill="#f3f4f6"/><circle cx="28" cy="60" r="10" fill="#f3f4f6"/><circle cx="72" cy="40" r="10" fill="#f3f4f6"/><circle cx="72" cy="60" r="10" fill="#f3f4f6"/></svg>`,
+            ball: `<svg viewBox="0 0 100 100" class="w-full h-full"><circle cx="50" cy="50" r="32" fill="#ef4444"/><path d="M30 25 Q 50 50 30 75" stroke="#fff" stroke-width="6" fill="none"/><path d="M70 25 Q 50 50 70 75" stroke="#3b82f6" stroke-width="6" fill="none"/></svg>`,
+            doghouse: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M15 45 L 50 15 L 85 45 Z" fill="#b45309"/><rect x="22" y="45" width="56" height="40" fill="#fde047"/><path d="M40 85 A 10 15 0 0 1 60 85 Z" fill="#78350f"/></svg>`,
+
+            bee: `<svg viewBox="0 0 100 100" class="w-full h-full"><ellipse cx="50" cy="50" rx="25" ry="20" fill="#eab308"/><path d="M42 31 L 42 69 M54 31 L 54 69" stroke="#000" stroke-width="5"/><ellipse cx="40" cy="28" rx="8" ry="14" fill="#e0f2fe" opacity="0.8"/><ellipse cx="58" cy="28" rx="8" ry="14" fill="#e0f2fe" opacity="0.8"/><circle cx="68" cy="46" r="2" fill="#000"/></svg>`,
+            flower: `<svg viewBox="0 0 100 100" class="w-full h-full"><circle cx="35" cy="50" r="14" fill="#ec4899"/><circle cx="65" cy="50" r="14" fill="#ec4899"/><circle cx="50" cy="35" r="14" fill="#ec4899"/><circle cx="50" cy="65" r="14" fill="#ec4899"/><circle cx="50" cy="50" r="12" fill="#eab308"/></svg>`,
+            honey: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M30 35 L 70 35 L 75 80 L 25 80 Z" fill="#f59e0b"/><ellipse cx="50" cy="35" rx="20" ry="6" fill="#fcd34d"/><rect x="38" y="20" width="24" height="12" rx="3" fill="#78350f"/></svg>`,
+            leaf: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M20 80 Q 20 20 80 20 Q 80 80 20 80 Z" fill="#22c55e"/><path d="M20 80 L 80 20" stroke="#15803d" stroke-width="4"/></svg>`,
+
+            rabbit: `<svg viewBox="0 0 100 100" class="w-full h-full"><ellipse cx="50" cy="60" rx="22" ry="20" fill="#e5e7eb"/><circle cx="50" cy="40" r="16" fill="#e5e7eb"/><ellipse cx="42" cy="18" rx="5" ry="14" fill="#e5e7eb"/><ellipse cx="58" cy="18" rx="5" ry="14" fill="#e5e7eb"/><ellipse cx="42" cy="18" rx="2" ry="9" fill="#f472b6"/><ellipse cx="58" cy="18" rx="2" ry="9" fill="#f472b6"/><circle cx="44" cy="38" r="2" fill="#000"/><circle cx="56" cy="38" r="2" fill="#000"/><ellipse cx="50" cy="43" rx="3" ry="2" fill="#f472b6"/></svg>`,
+            carrot: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M50 85 L 30 35 Q 50 30 70 35 Z" fill="#f97316"/><path d="M50 32 L 35 10 M50 32 L 50 8 M50 32 L 65 10" stroke="#22c55e" stroke-width="5"/></svg>`,
+            clover: `<svg viewBox="0 0 100 100" class="w-full h-full"><circle cx="38" cy="40" r="14" fill="#22c55e"/><circle cx="62" cy="40" r="14" fill="#22c55e"/><circle cx="50" cy="60" r="14" fill="#22c55e"/><path d="M50 60 L 50 85" stroke="#15803d" stroke-width="6"/></svg>`,
+            lettuce: `<svg viewBox="0 0 100 100" class="w-full h-full"><circle cx="50" cy="50" r="30" fill="#4ade80"/><circle cx="38" cy="45" r="20" fill="#86efac"/><circle cx="62" cy="45" r="20" fill="#86efac"/></svg>`
+        };
+
+        /* =========================================================================
+           MODO 1: LÓGICA DEL TRAZADO GUIADO / MAGNÉTICO
+           ========================================================================= */
+        const MODE1_DATA = [
+            { main: 'squirrel', targets: ['nut', 'acorn', 'hazelnut'] },
+            { main: 'train', targets: ['station', 'wagon', 'semaphore'] },
+            { main: 'dog', targets: ['bone', 'ball', 'doghouse'] },
+            { main: 'bee', targets: ['flower', 'honey', 'leaf'] },
+            { main: 'rabbit', targets: ['carrot', 'clover', 'lettuce'] }
+        ];
+
+        let m1CurrentLevel = 0;
+        let m1ActivePathIndex = 0; // Camino actual (0, 1 o 2)
+        let m1Progress = 0; // Progreso del trazo actual (0.0 a 1.0)
+        let m1IsDragging = false;
+
+        const canvas1 = document.getElementById('tracingCanvas');
+        const ctx1 = canvas1.getContext('2d');
+
+        function initMode1() {
+            m1CurrentLevel = 0;
+            loadMode1Level();
+            setupCanvas1Events();
+        }
+
+        function loadMode1Level() {
+            m1ActivePathIndex = 0;
+            m1Progress = 0;
+            document.getElementById('mode1LevelNum').innerText = m1CurrentLevel + 1;
+            resizeCanvas1();
+        }
+
+        function resizeCanvas1() {
+            const container = document.getElementById('mode1Container');
+            canvas1.width = container.clientWidth;
+            canvas1.height = container.clientHeight;
+            updateMode1Elements();
+            drawMode1();
+        }
+        window.addEventListener('resize', () => {
+            if (!document.getElementById('mode1Screen').classList.contains('hidden')) {
+                resizeCanvas1();
+            }
+        });
+
+        function updateMode1Elements() {
+            const w = canvas1.width;
+            const h = canvas1.height;
+            if (w === 0 || h === 0) return;
+
+            const levelData = MODE1_DATA[m1CurrentLevel];
+
+            // Posicionar Personaje Principal (Izquierda)
+            const mainCharEl = document.getElementById('m1MainChar');
+            mainCharEl.style.left = `${w * 0.18}px`;
+            mainCharEl.style.top = `${h * 0.5}px`;
+            mainCharEl.innerHTML = SVG_ASSETS[levelData.main];
+
+            // Posicionar Objetivos (Derecha)
+            const targetsContainer = document.getElementById('m1TargetsContainer');
+            targetsContainer.innerHTML = '';
+
+            levelData.targets.forEach((targetKey, idx) => {
+                const targetY = h * (0.2 + (idx * 0.3));
+                const targetX = w * 0.82;
+
+                const isCompleted = idx < m1ActivePathIndex;
+                const isActive = idx === m1ActivePathIndex;
+
+                const targetEl = document.createElement('div');
+                targetEl.className = `absolute w-20 h-20 md:w-28 md:h-28 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center bg-white/90 rounded-full border-4 ${isCompleted ? 'border-green-500' : isActive ? 'border-sky-400' : 'border-slate-300 opacity-40'} shadow-md p-2 transition-all`;
+                targetEl.style.left = `${targetX}px`;
+                targetEl.style.top = `${targetY}px`;
+                targetEl.innerHTML = SVG_ASSETS[targetKey];
+
+                targetsContainer.appendChild(targetEl);
+            });
+        }
+
+        // Calcula los puntos del camino en forma de S curvada
+        function getPathPoints(index, total, width, height) {
+            const startX = width * 0.18;
+            const startY = height * 0.5;
+
+            const targetX = width * 0.82;
+            const targetY = height * (0.2 + (index * 0.3));
+
+            const cp1x = startX + (targetX - startX) * 0.4;
+            const cp1y = startY + (targetY - startY) * 0.1;
+            const cp2x = startX + (targetX - startX) * 0.6;
+            const cp2y = targetY;
+
+            return { startX, startY, targetX, targetY, cp1x, cp1y, cp2x, cp2y };
+        }
+
+        function drawMode1() {
+            const w = canvas1.width;
+            const h = canvas1.height;
+            ctx1.clearRect(0, 0, w, h);
+
+            if (w === 0 || h === 0) return;
+
+            const levelData = MODE1_DATA[m1CurrentLevel];
+
+            // Dibujar Caminos Punteados y Completados
+            levelData.targets.forEach((_, idx) => {
+                const isCompleted = idx < m1ActivePathIndex;
+                const isActive = idx === m1ActivePathIndex;
+
+                const p = getPathPoints(idx, 3, w, h);
+
+                if (isActive || isCompleted) {
+                    // Camino guía punteado
+                    ctx1.beginPath();
+                    ctx1.moveTo(p.startX, p.startY);
+                    ctx1.bezierCurveTo(p.cp1x, p.cp1y, p.cp2x, p.cp2y, p.targetX, p.targetY);
+                    ctx1.lineWidth = 14;
+                    ctx1.strokeStyle = isCompleted ? '#4ade80' : '#cbd5e1';
+                    ctx1.lineCap = 'round';
+                    if (!isCompleted) ctx1.setLineDash([15, 15]);
+                    else ctx1.setLineDash([]);
+                    ctx1.stroke();
+                    ctx1.setLineDash([]);
+
+                    // Trazo en progreso para el camino activo
+                    if (isActive && m1Progress > 0) {
+                        ctx1.beginPath();
+                        ctx1.moveTo(p.startX, p.startY);
+                        
+                        const steps = 30;
+                        const currentStep = Math.floor(steps * m1Progress);
+                        for (let i = 1; i <= currentStep; i++) {
+                            const t = i / steps;
+                            const pt = getBezierPoint(t, p);
+                            ctx1.lineTo(pt.x, pt.y);
+                        }
+
+                        ctx1.lineWidth = 16;
+                        ctx1.strokeStyle = '#38bdf8';
+                        ctx1.lineCap = 'round';
+                        ctx1.stroke();
+                    }
+                }
+            });
+        }
+
+        // Interpolar punto de curva Bezier
+        function getBezierPoint(t, p) {
+            const u = 1 - t;
+            const tt = t * t;
+            const uu = u * u;
+            const uuu = uu * u;
+            const ttt = tt * t;
+
+            let x = uuu * p.startX + 3 * uu * t * p.cp1x + 3 * u * tt * p.cp2x + ttt * p.targetX;
+            let y = uuu * p.startY + 3 * uu * t * p.cp1y + 3 * u * tt * p.cp2y + ttt * p.targetY;
+            return { x, y };
+        }
+
+        function setupCanvas1Events() {
+            const handleStart = (e) => {
+                m1IsDragging = true;
+                handleMove(e);
+            };
+
+            const handleMove = (e) => {
+                if (!m1IsDragging) return;
+                const rect = canvas1.getBoundingClientRect();
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+                const posX = clientX - rect.left;
+                const posY = clientY - rect.top;
+
+                // Verificar proximidad al camino activo
+                const p = getPathPoints(m1ActivePathIndex, 3, canvas1.width, canvas1.height);
+                
+                // Encontrar la $t$ más cercana en la curva Bezier
+                for (let t = m1Progress; t <= 1; t += 0.03) {
+                    const pt = getBezierPoint(t, p);
+                    const dist = Math.hypot(pt.x - posX, pt.y - posY);
+
+                    // Tolerancia magnética amplia para niños (60px)
+                    if (dist < 60) {
+                        m1Progress = t;
+                        if (m1Progress >= 0.92) {
+                            m1Progress = 1.0;
+                            completeActivePath();
+                            break;
+                        }
+                    }
+                }
+                drawMode1();
+            };
+
+            const handleEnd = () => {
+                m1IsDragging = false;
+            };
+
+            canvas1.addEventListener('mousedown', handleStart);
+            canvas1.addEventListener('mousemove', handleMove);
+            window.addEventListener('mouseup', handleEnd);
+
+            canvas1.addEventListener('touchstart', handleStart, { passive: true });
+            canvas1.addEventListener('touchmove', handleMove, { passive: true });
+            window.addEventListener('touchend', handleEnd);
+        }
+
+        function completeActivePath() {
+            m1IsDragging = false;
+            playSuccessSound();
+            m1ActivePathIndex++;
+            m1Progress = 0;
+
+            updateMode1Elements();
+
+            if (m1ActivePathIndex >= 3) {
+                // Nivel completado
+                launchConfetti();
+                setTimeout(() => {
+                    m1CurrentLevel = (m1CurrentLevel + 1) % MODE1_DATA.length;
+                    loadMode1Level();
+                }, 1500);
+            } else {
+                drawMode1();
+            }
+        }
+
+        /* =========================================================================
+           MODO 2: IDENTIFICACIÓN DE NÚMEROS
+           ========================================================================= */
+        const NUM_COLORS = [
+            { bg: 'bg-rose-400', border: 'border-rose-600', text: 'text-rose-900', hex: '#fb7185' },
+            { bg: 'bg-amber-400', border: 'border-amber-600', text: 'text-amber-900', hex: '#fbbf24' },
+            { bg: 'bg-emerald-400', border: 'border-emerald-600', text: 'text-emerald-900', hex: '#34d399' },
+            { bg: 'bg-sky-400', border: 'border-sky-600', text: 'text-sky-900', hex: '#38bdf8' },
+            { bg: 'bg-purple-400', border: 'border-purple-600', text: 'text-purple-900', hex: '#c084fc' }
+        ];
+
+        let m2TargetNumber = 0;
+        let m2RemainingMatches = 0;
+        let m2CurrentColor = null;
+
+        function initMode2() {
+            setupMode2Level();
+        }
+
+        function setupMode2Level() {
+            const container = document.getElementById('numbersContainer');
+            container.innerHTML = '';
+
+            // Elegir número objetivo del 0 al 9
+            m2TargetNumber = Math.floor(Math.random() * 10);
+            m2CurrentColor = NUM_COLORS[Math.floor(Math.random() * NUM_COLORS.length)];
+
+            // Determinar cuántos aciertos (3 o 4)
+            const targetCount = Math.random() < 0.5 ? 3 : 4;
+            m2RemainingMatches = targetCount;
+
+            // Generar lista total de 9 números alrededor
+            let numbersList = Array(targetCount).fill(m2TargetNumber);
+            while (numbersList.length < 9) {
+                const randomNum = Math.floor(Math.random() * 10);
+                if (randomNum !== m2TargetNumber) {
+                    numbersList.push(randomNum);
+                }
+            }
+
+            // Mezclar lista de números
+            numbersList.sort(() => Math.random() - 0.5);
+
+            // 1. Crear Número Central Gigante
+            const centerCard = document.createElement('div');
+            centerCard.className = `w-32 h-32 md:w-44 md:h-44 ${m2CurrentColor.bg} border-8 ${m2CurrentColor.border} rounded-full flex items-center justify-center shadow-2xl z-20 pointer-events-none transform transition-transform`;
+            centerCard.innerHTML = `<span class="font-fredoka text-6xl md:text-8xl text-white drop-shadow-md">${m2TargetNumber}</span>`;
+            container.appendChild(centerCard);
+
+            // 2. Colocar números pequeños alrededor en distribución circular
+            const radius = Math.min(container.clientWidth, container.clientHeight) * 0.35;
+            const total = numbersList.length;
+
+            numbersList.forEach((num, index) => {
+                const angle = (index / total) * Math.PI * 2;
+                const x = Math.cos(angle) * radius;
+                const y = Math.sin(angle) * radius;
+
+                const numBtn = document.createElement('button');
+                numBtn.className = `absolute w-20 h-20 md:w-24 md:h-24 bg-white border-4 border-slate-300 rounded-3xl flex items-center justify-center font-fredoka text-4xl md:text-5xl text-slate-700 shadow-lg btn-kid transition-all cursor-pointer`;
+                numBtn.style.transform = `translate(${x}px, ${y}px)`;
+                numBtn.innerText = num;
+
+                numBtn.onclick = (e) => handleNumberClick(e.currentTarget, num);
+
+                container.appendChild(numBtn);
+            });
+        }
+
+        function handleNumberClick(btn, num) {
+            if (btn.dataset.matched === 'true') return;
+
+            if (num === m2TargetNumber) {
+                // ACIERTO
+                btn.dataset.matched = 'true';
+                btn.className = `absolute w-20 h-20 md:w-24 md:h-24 ${m2CurrentColor.bg} border-4 ${m2CurrentColor.border} rounded-3xl flex items-center justify-center font-fredoka text-4xl md:text-5xl text-white shadow-lg anim-bounce cursor-default`;
+                playSuccessSound();
+
+                m2RemainingMatches--;
+
+                if (m2RemainingMatches === 0) {
+                    // Completado nivel
+                    launchConfetti();
+                    setTimeout(() => {
+                        setupMode2Level();
+                    }, 1600);
+                }
+            } else {
+                // ERROR SUAVE
+                playSoftFailSound();
+                btn.classList.add('anim-wobble');
+                setTimeout(() => {
+                    btn.classList.remove('anim-wobble');
+                }, 500);
+            }
+        }
+    </script>
+</body>
+</html>
